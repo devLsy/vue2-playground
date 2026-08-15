@@ -5,3 +5,7 @@ export function getProjects(params) {
     params
   })
 }
+
+export function createProject(data) {
+  return axios.post('/projects', data)
+}

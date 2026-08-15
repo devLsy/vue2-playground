@@ -8,6 +8,14 @@
             프로젝트 목록을 조회하고 관리합니다.
           </p>
         </div>
+
+        <button
+          type="button"
+          class="create-button"
+          @click="openCreateModal"
+        >
+          등록
+        </button>
       </div>
 
       <!-- 검색 영역 -->
@@ -76,114 +84,202 @@
         </table>
       </div>
 
-    <!-- 하단 정보 -->
-    <div class="table-footer">
-    <div>
-        전체 {{ paging.totalElements }}건
-    </div>
+      <!-- 하단 정보 -->
+      <div class="table-footer">
+        <div>
+          전체 {{ paging.totalElements }}건
+        </div>
 
-    <div class="pagination">
-        <button
+        <div class="pagination">
+          <button
             class="page-button"
             :disabled="paging.page === 1"
             @click="changePage(paging.page - 1)"
-            >
+          >
             이전
-        </button>
+          </button>
 
-        <button
+          <button
             v-for="page in paging.totalPages"
             :key="page"
             class="page-button"
             :class="{ active: paging.page === page }"
             @click="changePage(page)"
-            >
+          >
             {{ page }}
-        </button>
+          </button>
 
-        <button
+          <button
             class="page-button"
             :disabled="paging.page === paging.totalPages"
             @click="changePage(paging.page + 1)"
-            >
+          >
             다음
-        </button>
-    </div>
+          </button>
+        </div>
 
-    <select
-        v-model.number="paging.size"
-        class="page-size"
-        @change="changeSize"
-    >
-        <option :value="10">10개</option>
-        <option :value="20">20개</option>
-        <option :value="50">50개</option>
-    </select>
-    </div>      
+        <select
+          v-model.number="paging.size"
+          class="page-size"
+          @change="changeSize"
+        >
+          <option :value="10">10개</option>
+          <option :value="20">20개</option>
+          <option :value="50">50개</option>
+        </select>
+      </div>
+
+      <!-- 등록 모달 -->
+      <div
+        v-if="showCreateModal"
+        class="modal-overlay"
+        @click.self="closeCreateModal"
+      >
+        <div class="modal">
+          <h2>프로젝트 등록</h2>
+
+          <div class="modal-form">
+            <label>프로젝트명</label>
+            <input
+              v-model="newProject.name"
+              type="text"
+              placeholder="프로젝트명을 입력하세요."
+            />
+
+            <label>설명</label>
+            <textarea
+              v-model="newProject.description"
+              placeholder="설명을 입력하세요."
+            ></textarea>
+          </div>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              @click="closeCreateModal"
+            >
+              취소
+            </button>
+
+            <button
+              type="button"
+              @click="handleCreateProject"
+            >
+              등록
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
-</template> 
+</template>
 
 <script>
-import { getProjects } from './api/projectApi'
+import { getProjects, createProject } from './api/projectApi'
 
 export default {
-    name: 'ProjectView',
+  name: 'ProjectView',
 
-    data() {
-        return {
-            keyword: '',
-            projects: [],
+  data() {
+    return {
+      keyword: '',
+      projects: [],
 
-            paging: {
-                page: 1,
-                size: 10,
-                totalElements: 0,
-                totalPages: 0
-            }
-        }
-    },
+      showCreateModal: false,
 
-    created() {
-        this.getProjects();
-    },
+      newProject: {
+        name: '',
+        description: ''
+      },
 
-    methods: {
-        searchProjects() {
-            this.paging.page = 1
-            this.getProjects()
-        },
-
-        async getProjects() {
-            const response = await getProjects({ 
-                keyword: this.keyword,
-                page: this.paging.page,
-                size: this.paging.size
-            });
-
-            this.projects = response.data.content
-            this.paging.page = response.data.page
-            this.paging.size = response.data.size
-            this.paging.totalElements = response.data.totalElements
-            this.paging.totalPages = response.data.totalPages
-        },
-
-        changePage(page) {
-            if (page < 1 || page > this.paging.totalPages) {
-                return
-            }
-
-            this.paging.page = page
-            this.getProjects();
-        },
-
-        changeSize() {
-            this.paging.page = 1
-            this.getProjects();
-        }        
+      paging: {
+        page: 1,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0
+      }
     }
-};    
+  },
 
+  created() {
+    this.getProjects()
+  },
+
+  methods: {
+    searchProjects() {
+      this.paging.page = 1
+      this.getProjects()
+    },
+
+    async getProjects() {
+      const response = await getProjects({
+        keyword: this.keyword,
+        page: this.paging.page,
+        size: this.paging.size
+      })
+
+      this.projects = response.data.content
+      this.paging.page = response.data.page
+      this.paging.size = response.data.size
+      this.paging.totalElements = response.data.totalElements
+      this.paging.totalPages = response.data.totalPages
+    },
+
+    openCreateModal() {
+      this.showCreateModal = true
+    },
+
+    closeCreateModal() {
+      this.showCreateModal = false
+
+      this.newProject = {
+        name: '',
+        description: ''
+      }
+    },
+
+    async handleCreateProject() {
+      if (!this.newProject.name.trim()) {
+        alert('프로젝트명을 입력하세요.')
+        return
+      }
+
+      const data = {
+        name: this.newProject.name,
+        description: this.newProject.description
+      }
+
+      try {
+        const response = await createProject(data)
+
+        console.log('등록 성공:', response.data)
+
+        this.closeCreateModal()
+
+        // 등록 후 첫 페이지부터 재조회
+        this.paging.page = 1
+        await this.getProjects()
+      } catch (error) {
+        console.error('등록 실패:', error)
+      }
+    },
+
+    changePage(page) {
+      if (page < 1 || page > this.paging.totalPages) {
+        return
+      }
+
+      this.paging.page = page
+      this.getProjects()
+    },
+
+    changeSize() {
+      this.paging.page = 1
+      this.getProjects()
+    }
+  }
+}
 </script>
 
 <style scoped>
@@ -264,6 +360,29 @@ export default {
 
 .search-button:hover {
   background: #4338ca;
+}
+
+.create-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+
+  background-color: #2563eb;
+  color: #ffffff;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.create-button:hover {
+  background-color: #1d4ed8;
+}
+
+.create-button:active {
+  background-color: #1e40af;
 }
 
 .table-wrapper {
@@ -380,5 +499,96 @@ export default {
   border: 1px solid #d1d5db;
   border-radius: 6px;
   background: #ffffff;
+}
+
+/* 모달 배경 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000;
+}
+
+/* 모달 본체 */
+.modal {
+  width: 480px;
+  padding: 24px;
+
+  background: #ffffff;
+  border-radius: 10px;
+
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.modal h2 {
+  margin: 0 0 24px;
+  font-size: 20px;
+}
+
+/* 입력 영역 */
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-form label {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.modal-form input,
+.modal-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.modal-form textarea {
+  height: 100px;
+  resize: vertical;
+}
+
+/* 하단 버튼 */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  margin-top: 24px;
+}
+
+.modal-actions button {
+  padding: 9px 18px;
+
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.modal-actions button:last-child {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.modal-actions button:last-child:hover {
+  background: #1d4ed8;
 }
 </style>
