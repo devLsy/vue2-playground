@@ -8,14 +8,24 @@
             프로젝트 목록을 조회하고 관리합니다.
           </p>
         </div>
+        <div class="header-buttons">
+          <button
+            type="button"
+            class="delete-button"
+            :disabled="selectedProjectIds.length === 0"
+            @click="handleDeleteProjects"
+          >
+            선택삭제
+          </button>
 
-        <button
-          type="button"
-          class="create-button"
-          @click="openCreateModal"
-        >
-          등록
-        </button>
+          <button
+            type="button"
+            class="create-button"
+            @click="openCreateModal"
+          >
+            등록
+          </button>
+        </div>
       </div>
 
       <!-- 검색 영역 -->
@@ -42,6 +52,13 @@
         <table class="project-table">
           <thead>
             <tr>
+              <th class="col-check">
+                <input
+                  type="checkbox"
+                  :checked="isAllSelected"
+                  @change="toggleAll"
+                />
+              </th>
               <th class="col-no">번호</th>
               <th>프로젝트명</th>
               <th>설명</th>
@@ -55,6 +72,13 @@
               v-for="(project, index) in projects"
               :key="project.id"
             >
+              <td class="text-center">
+                <input
+                  v-model="selectedProjectIds"
+                  type="checkbox"
+                  :value="project.id"
+                />
+              </td>
               <td class="text-center">
                 {{ index + 1 }}
               </td>
@@ -74,7 +98,7 @@
 
             <tr v-if="projects.length === 0">
               <td
-                colspan="5"
+                colspan="6"
                 class="empty-row"
               >
                 조회된 프로젝트가 없습니다.
@@ -176,7 +200,7 @@
 </template>
 
 <script>
-import { getProjects, createProject } from './api/projectApi'
+import { getProjects, createProject, deleteProjects } from './api/projectApi'
 
 export default {
   name: 'ProjectView',
@@ -185,6 +209,8 @@ export default {
     return {
       keyword: '',
       projects: [],
+
+      selectedProjectIds: [],
 
       showCreateModal: false,
 
@@ -201,6 +227,15 @@ export default {
       }
     }
   },
+
+  computed: {
+    isAllSelected() {
+      return (
+        this.projects.length > 0 &&
+        this.selectedProjectIds.length === this.projects.length
+      )
+    }
+  },  
 
   created() {
     this.getProjects()
@@ -220,6 +255,7 @@ export default {
       })
 
       this.projects = response.data.content
+
       this.paging.page = response.data.page
       this.paging.size = response.data.size
       this.paging.totalElements = response.data.totalElements
@@ -246,24 +282,54 @@ export default {
       }
 
       const data = {
-        name: this.newProject.name,
+        projectName: this.newProject.name,
         description: this.newProject.description
       }
 
       try {
+
+        if(!confirm('등록하시겠습니까?')) return
+          
         const response = await createProject(data)
-
+        if (response.data) {
+          alert('정상적으로 등록되었습니다.')
+          this.closeCreateModal()
+          this.paging.page = 1
+          await this.getProjects()
+        } else {
+          alert('등록 처리 결과를 확인할 수 없습니다.')
+        }
         console.log('등록 성공:', response.data)
-
         this.closeCreateModal()
-
-        // 등록 후 첫 페이지부터 재조회
         this.paging.page = 1
         await this.getProjects()
       } catch (error) {
         console.error('등록 실패:', error)
       }
     },
+
+    async handleDeleteProjects() {
+      if (this.selectedProjectIds.length === 0) {
+        alert('삭제할 프로젝트를 선택하세요.')
+        return
+      }
+
+      if (!confirm(`선택한 ${this.selectedProjectIds.length}건을 삭제하시겠습니까?`)) return
+
+      try {
+        await deleteProjects(this.selectedProjectIds)
+
+        alert('정상적으로 삭제되었습니다.')
+
+        this.selectedProjectIds = []
+
+        this.paging.page = 1
+        await this.getProjects()
+      } catch (error) {
+        console.error('삭제 실패:', error)
+        alert('삭제 중 오류가 발생했습니다.')
+      }
+    },    
 
     changePage(page) {
       if (page < 1 || page > this.paging.totalPages) {
@@ -277,7 +343,15 @@ export default {
     changeSize() {
       this.paging.page = 1
       this.getProjects()
-    }
+    },
+
+    toggleAll(event) {
+      if (event.target.checked) {
+        this.selectedProjectIds = this.projects.map(project => project.id)
+      } else {
+        this.selectedProjectIds = []
+      }
+    },
   }
 }
 </script>
@@ -590,5 +664,37 @@ export default {
 
 .modal-actions button:last-child:hover {
   background: #1d4ed8;
+}
+
+
+.header-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.col-check {
+  width: 45px;
+  text-align: center !important;
+}
+
+.delete-button {
+  padding: 10px 20px;
+  border: 1px solid #dc2626;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.delete-button:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.delete-button:disabled {
+  border-color: #d1d5db;
+  color: #9ca3af;
+  cursor: not-allowed;
 }
 </style>
