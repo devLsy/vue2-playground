@@ -205,6 +205,23 @@
 
 <script>
 
+import { getProjects, getProject, createProject, deleteProjects, updateProject }  from './api/projectApi'
+
+export default {
+  name: 'ProjectView',
+
+  data() {
+    return {
+      // 조회 관련
+      keyword: '',
+      // 등록/수정 관련
+      selectedProjectIds: [],
+
+
+    }
+  },
+
+}
 </script>
 
 <style scoped>
