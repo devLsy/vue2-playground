@@ -770,4 +770,17 @@ export default {
 
   accent-color: #4f46e5;
 }
+
+.project-name {
+  color: #2563eb !important;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.project-name:hover {
+  color: #1d4ed8 !important;
+  background-color: #eff6ff;
+}
 </style>
