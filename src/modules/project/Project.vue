@@ -23,7 +23,7 @@
             class="create-button"
             @click="openCreateModal"
           >
-            등록
+            {{ modalButtonText }}
           </button>
         </div>
       </div>
@@ -55,6 +55,7 @@
               <th class="col-check">
                 <input
                   type="checkbox"
+                  class="project-checkbox"
                   :checked="isAllSelected"
                   @change="toggleAll"
                 />
@@ -75,6 +76,7 @@
               <td class="text-center">
                 <input
                   v-model="selectedProjectIds"
+                  class="project-checkbox"
                   type="checkbox"
                   :value="project.id"
                 />
@@ -82,7 +84,9 @@
               <td class="text-center">
                 {{ index + 1 }}
               </td>
-              <td class="project-name">
+              <td class="project-name"
+                  @click="openUpdateModal(project.id)"
+              >
                 {{ project.name }}
               </td>
               <td>
@@ -160,7 +164,7 @@
         @click.self="closeCreateModal"
       >
         <div class="modal">
-          <h2>프로젝트 등록</h2>
+          <h2>{{ modalTitle }}</h2>
 
           <div class="modal-form">
             <label>프로젝트명</label>
@@ -200,7 +204,7 @@
 </template>
 
 <script>
-import { getProjects, createProject, deleteProjects } from './api/projectApi'
+import { getProjects, createProject, deleteProjects, updateProject, getProject } from './api/projectApi'
 
 export default {
   name: 'ProjectView',
@@ -209,6 +213,7 @@ export default {
     return {
       keyword: '',
       projects: [],
+      modalMode: 'create',
 
       selectedProjectIds: [],
 
@@ -234,7 +239,18 @@ export default {
         this.projects.length > 0 &&
         this.selectedProjectIds.length === this.projects.length
       )
-    }
+    },
+    modalTitle() {
+      return this.modalMode === 'create'
+        ? '프로젝트 등록'
+        : '프로젝트 수정'
+    },
+
+    modalButtonText() {
+      return this.modalMode === 'create'
+        ? '등록'
+        : '수정'
+    }    
   },  
 
   created() {
@@ -263,7 +279,32 @@ export default {
     },
 
     openCreateModal() {
+      this.modalMode = 'create'
+      this.selectedProjectId = null
+      this.newProject = {
+        name: '',
+        description: ''
+      }
       this.showCreateModal = true
+    },
+
+    async openUpdateModal(projectId) {
+      try {
+        this.modalMode = 'update'
+        this.selectedProjectId = projectId
+
+        const response = await getProject(projectId)
+
+        this.newProject = {
+          name: response.data.name,
+          description: response.data.description
+        }
+
+        this.showCreateModal = true
+      } catch (error) { 
+        console.error('상세조회 실패:', error)
+        alert('프로젝트 조회 중 오류가 발생했습니다.')
+      }
     },
 
     closeCreateModal() {
@@ -286,25 +327,43 @@ export default {
         description: this.newProject.description
       }
 
-      try {
+      const isCreate = this.modalMode === 'create'
 
-        if(!confirm('등록하시겠습니까?')) return
-          
-        const response = await createProject(data)
+      try {
+        if (!confirm(isCreate ? '등록하시겠습니까?' : '수정하시겠습니까?')) return
+
+        let response
+
+        if (isCreate) {
+          response = await createProject(data)
+        } else {
+          response = await updateProject(this.selectedProjectId, data)
+        }
+
         if (response.data) {
-          alert('정상적으로 등록되었습니다.')
+          alert(
+            isCreate
+              ? '정상적으로 등록되었습니다.'
+              : '정상적으로 수정되었습니다.'
+          )
+
           this.closeCreateModal()
-          this.paging.page = 1
+
+          if (isCreate) this.paging.page = 1
           await this.getProjects()
         } else {
-          alert('등록 처리 결과를 확인할 수 없습니다.')
+          alert(
+            isCreate
+              ? '등록 처리 결과를 확인할 수 없습니다.'
+              : '수정 처리 결과를 확인할 수 없습니다.'
+          )
         }
-        console.log('등록 성공:', response.data)
-        this.closeCreateModal()
-        this.paging.page = 1
-        await this.getProjects()
+
       } catch (error) {
-        console.error('등록 실패:', error)
+        console.error(
+          isCreate ? '등록 실패:' : '수정 실패:',
+          error
+        )
       }
     },
 
@@ -423,17 +482,22 @@ export default {
 .search-button {
   min-width: 90px;
   height: 42px;
-  border: 0;
+  border: 1px solid #d1d5db;
   border-radius: 7px;
-  background: #4f46e5;
-  color: #ffffff;
+  background: #ffffff;
+  color: #374151;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .search-button:hover {
-  background: #4338ca;
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.search-button:active {
+  background: #e5e7eb;
 }
 
 .create-button {
@@ -696,5 +760,14 @@ export default {
   border-color: #d1d5db;
   color: #9ca3af;
   cursor: not-allowed;
+}
+
+.project-checkbox {
+  width: 18px;
+  height: 18px;
+
+  cursor: pointer;
+
+  accent-color: #4f46e5;
 }
 </style>
